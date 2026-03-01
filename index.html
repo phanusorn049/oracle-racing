@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oracle Racing | Car Edition</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <!-- MQTT.js CDN -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --secondary: #10b981;
+      --accent: #8b5cf6;
+      --bg-dark: #0a0a14;
+      --card-bg: rgba(30, 41, 59, 0.4);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --oracle-glow: 0 0 25px rgba(139, 92, 246, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(99, 102, 241, 0.1) 0%, transparent 40%),
+        radial-gradient(circle at 90% 90%, rgba(139, 92, 246, 0.1) 0%, transparent 40%),
+        url("https://www.transparenttextures.com/patterns/carbon-fibre.png");
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1100px;
+      width: 100%;
+      padding: 3rem 1.5rem;
+      animation: fadeIn 0.8s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    h1 {
+      font-size: 4rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+      filter: drop-shadow(0 0 15px rgba(99, 102, 241, 0.3));
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid var(--glass-border);
+      border-radius: 2rem;
+      padding: 2.5rem;
+      text-align: center;
+      margin-bottom: 3rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .track-container {
+      margin: 4rem 0;
+      position: relative;
+    }
+
+    .track {
+      height: 120px;
+      background: #1e293b;
+      border-radius: 1.5rem;
+      border: 2px solid var(--glass-border);
+      position: relative;
+      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.7);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+    }
+
+    /* Road markings */
+    .track::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255, 255, 255, 0.15) 40px, rgba(255, 255, 255, 0.15) 80px);
+      transform: translateY(-50%);
+    }
+
+    .finish-line {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 15px;
+      background: repeating-linear-gradient(0deg, #fbbf24, #fbbf24 15px, #000 15px, #000 30px);
+      border-left: 3px solid #fbbf24;
+      box-shadow: -10px 0 20px rgba(251, 191, 36, 0.2);
+      z-index: 5;
+    }
+
+    .oracle-player {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      transition: left 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 20;
+    }
+
+    .oracle-avatar {
+      width: 64px;
+      height: 48px;
+      border-radius: 0.75rem;
+      background: linear-gradient(135deg, var(--accent), var(--primary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--oracle-glow);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      margin-bottom: 0.75rem;
+      position: relative;
+    }
+
+    /* Simple car details */
+    .oracle-avatar::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.4);
+      top: 6px;
+      left: 10px;
+      border-radius: 2px;
+    }
+
+    .oracle-avatar i {
+      color: #fff;
+      filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.5));
+    }
+
+    .oracle-name {
+      font-size: 0.85rem;
+      font-weight: 800;
+      white-space: nowrap;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: #fff;
+      border: 1px solid var(--glass-border);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--primary));
+      color: #fff;
+      border: none;
+      padding: 1.25rem 3rem;
+      border-radius: 1.25rem;
+      font-weight: 800;
+      font-size: 1.25rem;
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+    }
+
+    .btn-primary:hover {
+      transform: scale(1.05) translateY(-5px);
+      box-shadow: 0 20px 40px rgba(99, 102, 241, 0.5);
+    }
+
+    .hall-of-fame {
+      list-style: none;
+      padding: 0;
+      text-align: left;
+    }
+
+    .hall-of-fame li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.25rem;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 1rem;
+      margin-bottom: 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.02);
+      transition: transform 0.3s ease;
+    }
+
+    .hall-of-fame li:hover {
+      transform: translateX(10px);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.6rem 1.5rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-top: 1rem;
+      backdrop-filter: blur(10px);
+    }
+
+    .status-online {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-offline {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 2rem;
+      margin-top: 2rem;
+    }
+
+    .press-space {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #fff, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: pulse 1s infinite;
+      margin-top: 1rem;
+    }
+
+    @keyframes pulse {
+      0% {
+        opacity: 0.7;
+        transform: scale(0.98);
+      }
+
+      50% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      100% {
+        opacity: 0.7;
+        transform: scale(0.98);
+      }
+    }
+
+    .share-info {
+      background: rgba(99, 102, 241, 0.1);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      padding: 1rem;
+      border-radius: 1rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 2rem;
+      display: inline-block;
+    }
+
+    #game-lobby,
+    #game-racing,
+    #game-finished {
+      display: none;
+    }
+
+    .active {
+      display: block !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container" id="app">
+    <header>
+      <h1>Oracle Racing</h1>
+      <p class="subtitle">Real-time Global Car Race</p>
+      <div id="status-badge" class="status-badge status-offline">Connecting to Soul Net...</div>
+    </header>
+
+    <section id="game-lobby" class="card active">
+      <h2 id="my-name" style="margin-bottom: 1.5rem; font-size: 2rem;">Welcome, <span
+          style="color:var(--accent)">Oracle</span></h2>
+      <p style="color:var(--text-secondary); margin-bottom: 2.5rem; font-size: 1.1rem;">Your engine is primed. Ready for
+        synchronization?</p>
+      <button class="btn-primary" onclick="startRace()">START ENGINES</button>
+      <br>
+      <div class="share-info">
+        <i data-lucide="info" style="width:14px; height:14px; vertical-align:middle; margin-right:5px;"></i>
+        <strong>Multiplayer:</strong> Give this <code>index.html</code> link to others to race together globally!
+      </div>
+    </section>
+
+    <section id="game-racing" class="card">
+      <div class="press-space">TAP [ SPACE ] TO ACCELERATE</div>
+      <p style="color:var(--text-secondary); margin-top: 1.5rem; font-size: 1.25rem;">Velocity: <span id="my-progress"
+          style="color:#fff; font-weight:800;">0</span>%</p>
+    </section>
+
+    <section id="game-finished" class="card">
+      <h2 id="winner-text" style="color:#fbbf24; font-size: 3rem; margin-bottom: 1rem;">VICTORY SECURED</h2>
+      <p id="winner-name" style="font-size: 1.25rem; margin-bottom: 2.5rem; color: var(--text-secondary);"></p>
+      <button class="btn-primary" onclick="startRace()">RACE AGAIN</button>
+    </section>
+
+    <div class="track-container" id="track-board">
+      <div class="track">
+        <div class="finish-line"></div>
+        <!-- Car Oracles will be injected here -->
+      </div>
+    </div>
+
+    <div class="dashboard">
+      <div class="card">
+        <h3 style="margin-bottom: 2rem; display:flex; align-items:center; gap:0.75rem; font-size: 1.5rem;">
+          <i data-lucide="trophy" style="color:#fbbf24"></i> Hall of Fame
+        </h3>
+        <ul class="hall-of-fame" id="hof-list">
+          <p style="color:var(--text-secondary); text-align:center; padding: 2rem;">Searching for race records...</p>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom: 2rem; display:flex; align-items:center; gap:0.75rem; font-size: 1.5rem;">
+          <i data-lucide="zap" style="color:var(--primary)"></i> Live Driver
+        </h3>
+        <div style="font-size: 4rem; font-weight: 800; color:var(--accent); line-height: 1;" id="active-count">0</div>
+        <p style="color:var(--text-secondary); margin-top:1rem; font-size: 1.1rem;">Drivers Online</p>
+      </div>
+    </div>
+
+    <footer
+      style="margin-top: 4rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem; opacity: 0.6;">
+      Powered by Soul Brews Studio • Global Real-time Multi-car Experience
+    </footer>
+  </div>
+
+  <script>
+    // --- Configurations ---
+    const MQTT_URL = 'wss://broker.hivemq.com:8000/mqtt';
+    const TOPIC_PREFIX = 'oracle-racing-car-v3';
+    const TOPIC_PLAYER = (name) => `${TOPIC_PREFIX}/p/${name}`;
+    const TOPIC_RANKINGS = `${TOPIC_PREFIX}/rankings`;
+
+    const ORACLE_NAMES = ['Aether', 'Chronos', 'Void', 'Solar', 'Lunar', 'Mystic', 'Crystal', 'Zenith', 'Shadow', 'Nebula', 'Ignis', 'Terra'];
+    const myName = `${ORACLE_NAMES[Math.floor(Math.random() * ORACLE_NAMES.length)]} Driver ${Math.random().toString(16).slice(2, 6).toUpperCase()}`;
+
+    // --- State ---
+    let gameState = 'lobby';
+    let progress = 0;
+    let players = {};
+    let rankings = [];
+    let client;
+
+    // --- UI Initialization ---
+    document.getElementById('my-name').innerHTML = `Welcome, <span style="color:var(--accent)">${myName}</span>`;
+    lucide.createIcons();
+
+    // --- MQTT Logic ---
+    function connectMQTT() {
+      client = mqtt.connect(MQTT_URL, {
+        clientId: 'car_' + Math.random().toString(16).slice(2, 8),
+        clean: true
+      });
+
+      client.on('connect', () => {
+        const badge = document.getElementById('status-badge');
+        badge.innerText = 'Connected: Global Server';
+        badge.className = 'status-badge status-online';
+
+        client.subscribe(`${TOPIC_PREFIX}/p/+`);
+        client.subscribe(TOPIC_RANKINGS);
+        console.log('Racing Server Connected');
+
+        setInterval(sendPresence, 1000);
+      });
+
+      client.on('message', (topic, message) => {
+        try {
+          const payload = JSON.parse(message.toString());
+
+          if (topic === TOPIC_RANKINGS) {
+            rankings = payload;
+            updateHOF();
+          } else if (topic.startsWith(`${TOPIC_PREFIX}/p/`)) {
+            players[payload.name] = { ...payload, lastSeen: Date.now() };
+            updateTrack();
+            updateActiveCount();
+          }
+        } catch (e) { console.error(e); }
+      });
+    }
+
+    function sendPresence() {
+      if (!client || !client.connected) return;
+      client.publish(TOPIC_PLAYER(myName), JSON.stringify({
+        name: myName,
+        progress: progress,
+        state: gameState
+      }));
+    }
+
+    // --- Game Logic ---
+    function startRace() {
+      progress = 0;
+      gameState = 'racing';
+      updateProgressUI();
+      switchView('game-racing');
+      updateTrack();
+    }
+
+    function updateProgressUI() {
+      document.getElementById('my-progress').innerText = progress;
+    }
+
+    function finishRace() {
+      gameState = 'finished';
+      switchView('game-finished');
+      document.getElementById('winner-name').innerText = 'You crossed the finish line first!';
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const newEntry = { name: myName, time: timeStr, ts: Date.now() };
+
+      const newRankings = [newEntry, ...rankings]
+        .sort((a, b) => b.ts - a.ts)
+        .slice(0, 10);
+
+      client.publish(TOPIC_RANKINGS, JSON.stringify(newRankings), { retain: true, qos: 1 });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && gameState === 'racing') {
+        e.preventDefault();
+        progress += 2;
+        if (progress >= 100) {
+          progress = 100;
+          finishRace();
+        }
+        updateProgressUI();
+        updateTrack();
+        sendPresence();
+      }
+    });
+
+    // --- UI Updates ---
+    function switchView(id) {
+      ['game-lobby', 'game-racing', 'game-finished'].forEach(v => {
+        document.getElementById(v).classList.remove('active');
+      });
+      document.getElementById(id).classList.add('active');
+    }
+
+    function updateTrack() {
+      const track = document.querySelector('.track');
+      const existingOracles = track.querySelectorAll('.oracle-player');
+      existingOracles.forEach(o => o.remove());
+
+      const now = Date.now();
+      [...Object.values(players)].forEach(p => {
+        if (now - p.lastSeen > 5000) return;
+        if (p.state !== 'racing' && p.name !== myName) return;
+
+        const div = document.createElement('div');
+        div.className = 'oracle-player';
+        div.style.left = p.progress + '%';
+
+        const isMe = p.name === myName;
+        div.innerHTML = `
+                    <div class="oracle-avatar" style="${isMe ? 'border-color:#fff' : 'opacity:0.75; background:rgba(255,255,255,0.1)'}">
+                        <i data-lucide="car-front" style="width:32px; height:32px;"></i>
+                    </div>
+                    <div class="oracle-name" style="${isMe ? 'color:var(--accent)' : ''}">${isMe ? p.name + ' (You)' : p.name}</div>
+                `;
+        track.appendChild(div);
+      });
+      lucide.createIcons();
+    }
+
+    function updateHOF() {
+      const list = document.getElementById('hof-list');
+      list.innerHTML = rankings.length ? '' : '<p style="color:var(--text-secondary); text-align:center;">Searching for race records...</p>';
+      rankings.map((r, i) => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+                    <span style="font-weight:700;"><span style="color:var(--text-secondary); margin-right:1rem">${i + 1}</span> ${r.name}</span>
+                    <span style="color:var(--text-secondary); font-size:0.9rem;">${r.time}</span>
+                `;
+        list.appendChild(li);
+      });
+    }
+
+    function updateActiveCount() {
+      const count = Object.values(players).filter(p => (Date.now() - p.lastSeen < 6000)).length;
+      document.getElementById('active-count').innerText = count;
+    }
+
+    setInterval(() => {
+      updateTrack();
+      updateActiveCount();
+    }, 2000);
+
+    // --- Start ---
+    connectMQTT();
+  </script>
+</body>
+
+</html>
